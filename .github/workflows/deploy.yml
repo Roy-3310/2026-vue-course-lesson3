@@ -1,0 +1,56 @@
+# 推送到 main 分支時，自動打包並部署到 GitHub Pages
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  # 允許在 GitHub 的 Actions 頁面手動執行
+  workflow_dispatch:
+
+# 部署到 Pages 需要的權限
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# 同時只跑一個部署，新的推送會排隊等待，不會中斷正在進行的部署
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 取得程式碼
+        uses: actions/checkout@v4
+
+      - name: 安裝 Node.js
+        uses: actions/setup-node@v4
+        with:
+          # Vite 8 需要 Node 20.19 以上或 22.12 以上
+          node-version: 22
+          cache: npm
+
+      - name: 安裝套件
+        # npm ci 依照 package-lock.json 安裝，版本跟本機一致
+        run: npm ci
+
+      - name: 打包
+        run: npm run build
+
+      - name: 上傳打包結果
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 部署到 GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
